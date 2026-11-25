@@ -22,6 +22,13 @@ type searchPlaybookResult struct {
 // playbook index. It accepts search terms only; playbook content is not mutable
 // through the tool interface.
 func NewSearchTool(index *Index) (tool.Tool, error) {
+	return NewSearchToolWithObserver(index, nil)
+}
+
+// NewSearchToolWithObserver reports the exact passages returned by successful
+// searches to observer. The observer receives its own slice so it cannot mutate
+// the tool response.
+func NewSearchToolWithObserver(index *Index, observer func([]sales.EvidencePassage)) (tool.Tool, error) {
 	if index == nil {
 		return nil, errors.New("playbook index is required")
 	}
@@ -35,6 +42,9 @@ func NewSearchTool(index *Index) (tool.Tool, error) {
 		passages, err := index.Search(args.Query, args.Limit)
 		if err != nil {
 			return searchPlaybookResult{}, err
+		}
+		if observer != nil {
+			observer(append([]sales.EvidencePassage(nil), passages...))
 		}
 		return searchPlaybookResult{Passages: passages}, nil
 	})

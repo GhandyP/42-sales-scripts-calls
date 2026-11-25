@@ -2,6 +2,7 @@ package playbook
 
 import (
 	"encoding/json"
+	"reflect"
 	"testing"
 
 	"github.com/GhandyP/42-sales-scripts-calls/internal/sales"
@@ -110,6 +111,36 @@ func TestSearchToolPropagatesQueryValidation(t *testing.T) {
 	}
 	if len(results) != 0 {
 		t.Fatalf("tool returned results for invalid query: %#v", results)
+	}
+}
+
+func TestSearchToolObserverReceivesExactReturnedPassages(t *testing.T) {
+	index, err := NewIndex("Billing refunds require manager approval within five business days.")
+	if err != nil {
+		t.Fatalf("NewIndex() error = %v, want nil", err)
+	}
+
+	var observed []sales.EvidencePassage
+	searchTool, err := NewSearchToolWithObserver(index, func(passages []sales.EvidencePassage) {
+		observed = append(observed, append([]sales.EvidencePassage(nil), passages...)...)
+		if len(passages) > 0 {
+			passages[0].Text = "observer mutation"
+		}
+	})
+	if err != nil {
+		t.Fatalf("NewSearchToolWithObserver() error = %v, want nil", err)
+	}
+
+	got, err := invokeSearchTool(t, searchTool, "refunds", 1)
+	if err != nil {
+		t.Fatalf("tool invocation error = %v, want nil", err)
+	}
+	want := []sales.EvidencePassage{{ID: "playbook-001", Text: "Billing refunds require manager approval within five business days."}}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("tool response = %#v, want %#v", got, want)
+	}
+	if !reflect.DeepEqual(observed, want) {
+		t.Fatalf("observed passages = %#v, want exact returned passages %#v", observed, want)
 	}
 }
 
