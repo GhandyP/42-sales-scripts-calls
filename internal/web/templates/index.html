@@ -1,0 +1,170 @@
+{{define "citations"}}
+{{if .}}
+<p class="citation-list"><span>Playbook evidence</span>
+  {{range .}}<a class="evidence-citation" data-evidence-link data-evidence-id="{{.}}" href="#evidence-{{.}}"><code>{{.}}</code></a>{{end}}
+</p>
+{{end}}
+{{end}}
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>Sales call preparation</title>
+  <link rel="stylesheet" href="/static/app.css">
+  <script src="/static/app.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to preparation</a>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="wordmark" href="/">Sales call preparation</a>
+      <p class="local-note">Local workspace <span aria-hidden="true">·</span> no calls or recording</p>
+    </div>
+  </header>
+
+  <main id="main" class="page-shell">
+    <div class="page-intro">
+      <h1>Prepare a grounded conversation.</h1>
+      <p>Bring the facts and approved playbook for this request. Review every cited passage before using the draft.</p>
+    </div>
+
+    {{if .Error}}
+    <div class="request-error" role="alert">
+      <p>{{.Error}}</p>
+    </div>
+    {{end}}
+
+    <div class="workspace">
+      <section class="brief-panel" aria-labelledby="brief-heading">
+        <h2 id="brief-heading">Prepare the brief</h2>
+        <p class="panel-intro">Only the information entered for this request is used.</p>
+
+        <form action="/generate" method="post" accept-charset="UTF-8">
+          <div class="field-group">
+            <label for="customer-facts">Customer facts</label>
+            <span class="field-hint" id="customer-facts-hint">Relevant context only. Maximum 4,000 characters.</span>
+            <textarea id="customer-facts" name="customerFacts" rows="5" maxlength="4000" aria-describedby="customer-facts-hint" required>{{.Brief.CustomerFacts}}</textarea>
+          </div>
+
+          <div class="field-group">
+            <label for="objective">Call objective</label>
+            <span class="field-hint" id="objective-hint">What should this conversation clarify? Maximum 1,000 characters.</span>
+            <textarea id="objective" name="objective" rows="3" maxlength="1000" aria-describedby="objective-hint" required>{{.Brief.Objective}}</textarea>
+          </div>
+
+          <div class="field-group">
+            <label for="approved-playbook">Approved playbook text</label>
+            <span class="field-hint" id="playbook-hint">Paste the approved material that may support claims and responses. Maximum 20,000 characters.</span>
+            <textarea id="approved-playbook" name="approvedPlaybook" rows="7" maxlength="20000" aria-describedby="playbook-hint" required>{{.Brief.ApprovedPlaybook}}</textarea>
+          </div>
+
+          <fieldset class="consent-fieldset">
+            <legend>Before you generate</legend>
+            <p id="consent-details">For drafting, Google Gemini receives your customer facts and call objective and can retrieve approved excerpts from the playbook you supply. For a separate support verification check, Gemini receives the customer facts, call objective, generated draft, and retrieved excerpts. This app does not save this information. Your confirmation applies to this request only; no call is placed or recorded.</p>
+            <label class="consent-label" for="consent">
+              <input id="consent" name="consent" type="checkbox" value="on" required>
+              <span>I understand and consent to this Gemini data transfer for this request.</span>
+            </label>
+          </fieldset>
+
+          <button class="generate-button" type="submit">Generate script</button>
+        </form>
+      </section>
+
+      <section class="draft-panel" aria-labelledby="draft-heading" aria-live="polite">
+        <div class="section-heading">
+          <div>
+            <h2 id="draft-heading">Draft script</h2>
+            <p class="panel-intro">A working draft for human review, not an approved offer.</p>
+          </div>
+          {{if .Result}}<span class="draft-status">Review draft</span>{{end}}
+        </div>
+
+        {{if .Result}}
+        <div class="script-content">
+          <article class="script-entry" data-script-entry>
+            <h3>Opening</h3>
+            <p>{{.Result.Script.Opening.Text}}</p>
+            {{template "citations" .Result.Script.Opening.EvidenceIDs}}
+            <span class="citation-match" data-citation-status aria-live="polite"></span>
+          </article>
+
+          <section class="script-section" aria-labelledby="questions-heading">
+            <h3 id="questions-heading">Questions</h3>
+            <ol class="question-list">
+              {{range .Result.Script.Questions}}<li>{{.}}</li>{{end}}
+            </ol>
+          </section>
+
+          {{if .Result.Script.Objections}}
+          <section class="script-section" aria-labelledby="objections-heading">
+            <h3 id="objections-heading">Objection responses</h3>
+            {{range .Result.Script.Objections}}
+            <article class="script-entry objection-entry" data-script-entry>
+              <h4>Customer concern</h4>
+              <p>{{.Objection}}</p>
+              <h4>Response</h4>
+              <p>{{.Response.Text}}</p>
+              {{template "citations" .Response.EvidenceIDs}}
+              <span class="citation-match" data-citation-status aria-live="polite"></span>
+            </article>
+            {{end}}
+          </section>
+          {{end}}
+
+          {{if .Result.Script.Claims}}
+          <section class="script-section" aria-labelledby="claims-heading">
+            <h3 id="claims-heading">Supported claims</h3>
+            {{range .Result.Script.Claims}}
+            <article class="script-entry" data-script-entry>
+              <p>{{.Text}}</p>
+              {{template "citations" .EvidenceIDs}}
+              <span class="citation-match" data-citation-status aria-live="polite"></span>
+            </article>
+            {{end}}
+          </section>
+          {{end}}
+
+          <section class="script-section stop-section" aria-labelledby="stops-heading">
+            <h3 id="stops-heading">Stop conditions</h3>
+            <ul class="stop-list">
+              {{range .Result.Script.StopConditions}}<li>{{.}}</li>{{end}}
+            </ul>
+          </section>
+        </div>
+        {{else}}
+        <div class="empty-state">
+          <p class="empty-state-title">The page is your promptbook.</p>
+          <p>Submit a request to see its opening, questions, grounded responses, and stop conditions here. Nothing is carried into a new visit.</p>
+        </div>
+        {{end}}
+      </section>
+
+      <aside class="evidence-panel" aria-labelledby="evidence-heading">
+        <h2 id="evidence-heading">Evidence passages</h2>
+        <p class="panel-intro">Exact excerpts from the playbook supplied for this request.</p>
+        {{if .Result}}
+          {{if .Result.Evidence}}
+          <div class="evidence-list">
+            {{range .Result.Evidence}}
+            <article class="evidence-passage" id="evidence-{{.ID}}" data-evidence-id="{{.ID}}">
+              <p class="evidence-meta"><code>{{.ID}}</code><span class="selection-status" data-selection-status aria-live="polite"></span></p>
+              <blockquote>{{.Text}}</blockquote>
+            </article>
+            {{end}}
+          </div>
+          {{else}}
+          <p class="evidence-empty">No passages were returned for this draft.</p>
+          {{end}}
+        {{else}}
+        <div class="evidence-empty">
+          <p>Evidence appears here with the draft. Each citation links to its supplied source passage.</p>
+        </div>
+        {{end}}
+      </aside>
+    </div>
+  </main>
+</body>
+</html>

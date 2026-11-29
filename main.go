@@ -1,21 +1,28 @@
 package main
 
 import (
-	"context"
+	"errors"
 	"log"
+	"net/http"
 	"os"
 
-	"github.com/GhandyP/adk-go-enterprise-cookbook/internal/adkhelper"
+	"github.com/GhandyP/42-sales-scripts-calls/internal/generation"
+	"github.com/GhandyP/42-sales-scripts-calls/internal/web"
 )
 
 func main() {
-	if err := adkhelper.Run(
-		context.Background(),
-		os.Args[1:],
-		"case_42_sales_scripts_calls",
-		"A text-only starting point for sales scripts and calls.",
-		"Create a sales call script from the customer facts and approved objections supplied by the user. Personalize only supplied facts and list forbidden claims.",
-	); err != nil {
+	generator, err := generation.NewGeminiService(generation.GeminiConfig{
+		APIKey:    os.Getenv("GOOGLE_API_KEY"),
+		ModelName: os.Getenv("GEMINI_MODEL"),
+	})
+	if err != nil {
+		log.Fatalf("Gemini configuration is required: %v", err)
+	}
+
+	server := web.NewServer(web.NewHandler(generator))
+	log.Printf("Sales script app listening at http://%s", server.Addr)
+
+	if err := server.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
 		log.Fatal(err)
 	}
 }
