@@ -76,6 +76,58 @@ func TestDecodeStrictRejectsDuplicateJSONKeys(t *testing.T) {
 	}
 }
 
+type verdictVerifier struct {
+	json  string
+	calls int
+}
+
+func (v *verdictVerifier) Verify(context.Context, sales.CallBrief, sales.SalesScript, []sales.EvidencePassage) (bool, error) {
+	v.calls++
+	return decodeSupportVerdict(v.json)
+}
+
+func TestGenerateRequiresExactSupportVerdict(t *testing.T) {
+	const invalidVerdict = "support verification failed; no draft was returned"
+	for _, tc := range []struct {
+		name    string
+		verdict string
+		wantErr string
+	}{
+		{"conflicting case variants", `{"supported":false,"Supported":true}`, invalidVerdict},
+		{"conflicting uppercase variant", `{"supported":false,"SUPPORTED":true}`, invalidVerdict},
+		{"wrong case alone", `{"Supported":true}`, invalidVerdict},
+		{"null", `{"supported":null}`, invalidVerdict},
+		{"extra key", `{"supported":true,"other":false}`, invalidVerdict},
+		{"exact duplicate", `{"supported":false,"supported":true}`, invalidVerdict},
+		{"false", `{"supported":false}`, "draft could not be supported by the supplied evidence"},
+		{"true", `{"supported":true}`, ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			brief, script, drafter, _ := fixture(t)
+			verifier := &verdictVerifier{json: tc.verdict}
+			service, err := NewService(drafter, verifier)
+			if err != nil {
+				t.Fatal(err)
+			}
+			got, err := service.Generate(t.Context(), brief, true)
+			want := Result{}
+			if tc.wantErr == "" {
+				want = Result{Script: script, Evidence: drafter.draft.Evidence}
+			}
+			var gotErr string
+			if err != nil {
+				gotErr = err.Error()
+			}
+			if gotErr != tc.wantErr || !reflect.DeepEqual(got, want) {
+				t.Errorf("result = %#v, error = %v; want %#v, %q", got, err, want, tc.wantErr)
+			}
+			if drafter.calls != 1 || verifier.calls != 1 {
+				t.Errorf("draft calls = %d, verifier calls = %d; want one each", drafter.calls, verifier.calls)
+			}
+		})
+	}
+}
+
 func TestGenerateRejectsMissingConsentBeforeExternalCalls(t *testing.T) {
 	brief, _, drafter, verifier := fixture(t)
 	service, err := NewService(drafter, verifier)

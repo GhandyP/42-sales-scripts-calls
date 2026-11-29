@@ -115,13 +115,19 @@ func (backend *geminiBackend) Verify(ctx context.Context, brief sales.CallBrief,
 	if err != nil {
 		return false, err
 	}
-	result, err := decodeStrict[struct {
-		Supported *bool `json:"supported"`
-	}](text)
-	if err != nil || result.Supported == nil {
+	return decodeSupportVerdict(text)
+}
+
+func decodeSupportVerdict(text string) (bool, error) {
+	fields, err := decodeStrict[map[string]*bool](text)
+	if err != nil || len(fields) != 1 {
 		return false, errors.New("support check returned invalid JSON")
 	}
-	return *result.Supported, nil
+	supported, ok := fields["supported"]
+	if !ok || supported == nil {
+		return false, errors.New("support check returned invalid JSON")
+	}
+	return *supported, nil
 }
 
 func (backend *geminiBackend) newModel(ctx context.Context) (model.LLM, error) {
